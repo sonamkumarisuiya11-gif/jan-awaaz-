@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>जन आवाज़ - आपकी आवाज़, आपकी शिकायत</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: Arial, sans-serif;
+  background: #eef3ff;
+  margin: 0;
+  padding: 20px;
+  color: #222;
+}
+
+.container {
+  max-width: 750px;
+  margin: 20px auto;
+  background: white;
+  padding: 28px;
+  border-radius: 18px;
+  box-shadow: 0 4px 18px #0002;
+}
+
+h1 {
+  text-align: center;
+  color: #173f91;
+  font-size: 34px;
+}
+
+.subtitle {
+  text-align: center;
+  font-size: 19px;
+  color: #444;
+}
+
+.info {
+  background: #eaf2ff;
+  padding: 14px;
+  border-radius: 10px;
+  margin: 20px 0;
+  line-height: 1.7;
+}
+
+label {
+  display: block;
+  font-weight: bold;
+  margin: 15px 0 8px;
+}
+
+textarea, input {
+  width: 100%;
+  padding: 14px;
+  border: 1px solid #aaa;
+  border-radius: 9px;
+  font-size: 17px;
+}
+
+textarea {
+  min-height: 140px;
+  resize: vertical;
+}
+
+button {
+  border: 0;
+  border-radius: 9px;
+  padding: 13px 18px;
+  margin: 7px 4px;
+  font-size: 16px;
+  cursor: pointer;
+  color: white;
+  background: #2455c3;
+}
+
+button:hover {
+  opacity: 0.9;
+}
+
+.voice {
+  background: #16834b;
+}
+
+.clear {
+  background: #777;
+}
+
+.result {
+  display: none;
+  background: #f4f8ff;
+  border: 1px solid #b8c9ec;
+  border-radius: 12px;
+  padding: 18px;
+  margin-top: 22px;
+  line-height: 1.8;
+}
+
+.result h2 {
+  color: #173f91;
+}
+
+#application {
+  min-height: 240px;
+  background: white;
+  white-space: pre-wrap;
+}
+
+.note {
+  font-size: 14px;
+  color: #555;
+  line-height: 1.7;
+}
+
+footer {
+  text-align: center;
+  margin-top: 25px;
+  color: #666;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>जन आवाज़</h1>
+
+<p class="subtitle">आपकी आवाज़, आपकी शिकायत</p>
+
+<div class="info">
+  <strong>हमारा उद्देश्य:</strong><br>
+  हर नागरिक की समस्या को समझना और उसे सही सरकारी विभाग तक
+  पहुँचने का रास्ता बताना।
+</div>
+
+<label for="name">आपका नाम (वैकल्पिक)</label>
+<input id="name" type="text" placeholder="अपना नाम लिखें">
+
+<label for="village">गाँव / शहर और जिला</label>
+<input id="village" type="text" placeholder="अपना गाँव, शहर और जिला लिखें">
+
+<label for="complaint">अपनी समस्या लिखें या बोलकर बताएँ</label>
+<textarea id="complaint"
+placeholder="उदाहरण: हमारे गाँव में पीने का पानी नहीं आता है..."></textarea>
+
+<div style="text-align:center">
+  <button class="voice" onclick="startVoice()">
+    🎤 बोलकर बताएँ
+  </button>
+
+  <button onclick="prepareComplaint()">
+    शिकायत तैयार करें
+  </button>
+
+  <button class="clear" onclick="clearForm()">
+    साफ करें
+  </button>
+</div>
+
+<p id="voiceStatus" class="note" aria-live="polite">
+  बोलने के लिए माइक्रोफोन बटन दबाएँ।
+</p>
+
+<div id="result" class="result">
+
+<h2>आपकी शिकायत का विवरण</h2>
+
+<p><strong>शिकायत की श्रेणी:</strong> <span id="category"></span></p>
+
+<p><strong>संबंधित विभाग:</strong> <span id="department"></span></p>
+
+<p><strong>क्या करना चाहिए:</strong></p>
+<p id="guidance"></p>
+
+<h2>आपका तैयार आवेदन</h2>
+
+<textarea id="application" readonly></textarea>
+
+<div style="text-align:center">
+  <button onclick="copyApplication()">आवेदन कॉपी करें</button>
+</div>
+
+<p class="note">
+  यह आवेदन का प्रारूप है। भेजने से पहले अपना विवरण और तथ्य जाँच लें।
+  यह ऐप अभी शिकायत को सरकारी विभाग में अपने-आप जमा नहीं करता।
+</p>
+
+</div>
+
+<footer>
+  जन आवाज़ – हर नागरिक की आवाज़ महत्वपूर्ण है।
+</footer>
+
+</div>
+
+<script>
+
+function startVoice() {
+
+  const SpeechRecognition =
+    window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  if (!SpeechRecognition) {
+    document.getElementById("voiceStatus").innerText =
+      "इस ब्राउज़र में आवाज़ पहचानने की सुविधा उपलब्ध नहीं है। कृपया शिकायत टाइप करें या दूसरे समर्थित ब्राउज़र में प्रयास करें।";
+    return;
+  }
+
+  const recognition = new SpeechRecognition();
+
+  recognition.lang = "hi-IN";
+  recognition.continuous = false;
+  recognition.interimResults = false;
+
+  document.getElementById("voiceStatus").innerText =
+    "अब अपनी समस्या बोलिए...";
+
+  recognition.onresult = function(event) {
+    const spokenText = event.results[0][0].transcript;
+    const box = document.getElementById("complaint");
+
+    box.value = (box.value + " " + spokenText).trim();
+
+    document.getElementById("voiceStatus").innerText =
+      "आपकी बात लिख दी गई है।";
+  };
+
+  recognition.onerror = function() {
+    document.getElementById("voiceStatus").innerText =
+      "आवाज़ सुनने में समस्या हुई। माइक्रोफोन की अनुमति जाँचें या दोबारा प्रयास करें।";
+  };
+
+  recognition.onend = function() {
+    if (document.getElementById("voiceStatus").innerText ===
+        "अब अपनी समस्या बोलिए...") {
+      document.getElementById("voiceStatus").innerText =
+        "बोलना पूरा होने पर दोबारा प्रयास कर सकते हैं।";
+    }
+  };
+
+  recognition.start();
+}
+
+
+function identifyDepartment(text) {
+
+  const t = text.toLowerCase();
+
+  if (/पानी|पेयजल|नल|जलापूर्ति|पाइप/.test(t)) {
+    return {
+      category: "पानी की समस्या",
+      department: "पेयजल एवं स्वच्छता विभाग / स्थानीय जल विभाग",
+      guidance: "ग्राम पंचायत, स्थानीय जल विभाग या पेयजल कार्यालय में शिकायत करें।"
+    };
+  }
+
+  if (/बिजली|बिजली बिल|करंट|ट्रांसफार्मर|बिजली कट/.test(t)) {
+    return {
+      category: "बिजली की समस्या",
+      department: "विद्युत विभाग",
+      guidance: "अपने क्षेत्र के बिजली कार्यालय या बिजली वितरण कंपनी में शिकायत करें।"
+    };
+  }
+
+  if (/सड़क|रास्ता|गड्ढा|पुलिया/.test(t)) {
+    return {
+      category: "सड़क की समस्या",
+      department: "स्थानीय पंचायत / सड़क निर्माण विभाग",
+      guidance: "सड़क किस विभाग के अधीन है, यह पता करके पंचायत या संबंधित सड़क कार्यालय में शिकायत करें।"
+    };
+  }
+
+  if (/राशन|राशन कार्ड|अनाज|पीडीएस/.test(t)) {
+    return {
+      category: "राशन की समस्या",
+      department: "खाद्य एवं उपभोक्ता संरक्षण विभाग",
+      guidance: "प्रखंड आपूर्ति कार्यालय या जिला आपूर्ति पदाधिकारी से संपर्क करें।"
+    };
+  }
+
+  if (/पेंशन|वृद्धा|विधवा|दिव्यांग/.test(t)) {
+    return {
+      category: "पेंशन की समस्या",
+      department: "सामाजिक सुरक्षा / समाज कल्याण विभाग",
+      guidance: "प्रखंड कार्यालय या संबंधित सामाजिक सुरक्षा कार्यालय में जानकारी लें।"
+    };
+  }
+
+  if (/स्कूल|शिक्षा|शिक्षक|मिड डे मील|मध्याह्न/.test(t)) {
+    return {
+      category: "शिक्षा की समस्या",
+      department: "शिक्षा विभाग",
+      guidance: "विद्यालय के प्रधानाध्यापक, प्रखंड शिक्षा पदाधिकारी या जिला शिक्षा पदाधिकारी से संपर्क करें।"
+    };
+  }
+
+  if (/अस्पताल|दवा|डॉक्टर|इलाज|स्वास्थ्य/.test(t)) {
+    return {
+      category: "स्वास्थ्य की समस्या",
+      department: "स्वास्थ्य विभाग",
+      guidance: "स्थानीय स्वास्थ्य केंद्र या जिला स्वास्थ्य कार्यालय में शिकायत करें।"
+    };
+  }
+
+  return {
+    category: "अन्य नागरिक समस्या",
+    department: "स्थानीय प्रशासन / संबंधित विभाग",
+    guidance: "अपनी समस्या ग्राम पंचायत, प्रखंड कार्यालय या जिला प्रशासन के सामने रखें और सही विभाग की पुष्टि करें।"
+  };
+}
+
+
+function prepareComplaint() {
+
+  const name = document.getElementById("name").value.trim();
+  const village = document.getElementById("village").value.trim();
+  const complaint = document.getElementById("complaint").value.trim();
+
+  if (!complaint) {
+    alert("कृपया पहले अपनी समस्या लिखें या बोलकर बताएँ।");
+    return;
+  }
+
+  const result = identifyDepartment(complaint);
+
+  document.getElementById("category").innerText = result.category;
+  document.getElementById("department").innerText = result.department;
+  document.getElementById("guidance").innerText = result.guidance;
+
+  const application =
+`सेवा में,
+संबंधित अधिकारी महोदय/महोदया,
+${result.department}
+
+विषय: ${result.category} के संबंध में शिकायत।
+
+महोदय/महोदया,
+
+सविनय निवेदन है कि मेरी समस्या निम्नलिखित है:
+
+${complaint}
+
+निवेदन है कि कृपया मेरी समस्या की जाँच करके उचित कार्रवाई करने की कृपा करें।
+
+नाम: ${name || "________________"}
+गाँव / शहर और जिला: ${village || "________________"}
+
+दिनांक: ________________
+
+धन्यवाद।
+
+भवदीय,
+शिकायतकर्ता`;
+
+  document.getElementById("application").value = application;
+  document.getElementById("result").style.display = "block";
+
+  document.getElementById("result").scrollIntoView({
+    behavior: "smooth"
+  });
+}
+
+
+function copyApplication() {
+
+  const application = document.getElementById("application");
+
+  application.select();
+  application.setSelectionRange(0, 99999);
+
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(application.value)
+      .then(() => alert("आवेदन कॉपी हो गया है।"))
+      .catch(() => alert("आवेदन चुना गया है। Ctrl+C दबाकर कॉपी करें।"));
+  } else {
+    try {
+      const copied = document.execCommand("copy");
+      alert(copied
+        ? "आवेदन कॉपी हो गया है।"
+        : "आवेदन चुना गया है। Ctrl+C दबाकर कॉपी करें।");
+    } catch (error) {
+      alert("आवेदन चुना गया है। Ctrl+C दबाकर कॉपी करें।");
+    }
+  }
+}
+
+
+function clearForm() {
+
+  document.getElementById("name").value = "";
+  document.getElementById("village").value = "";
+  document.getElementById("complaint").value = "";
+  document.getElementById("result").style.display = "none";
+  document.getElementById("voiceStatus").innerText =
+    "बोलने के लिए माइक्रोफोन बटन दबाएँ।";
+}
+
+</script>
+
+</body>
+  </html>
+  
